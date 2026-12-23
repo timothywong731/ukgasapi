@@ -119,19 +119,45 @@ dataItemExplorer<- function(dataitems,
 
     list.of.data.frames <- base::list()
 
-    for(i in 1:base::length(objects)) {
+    for(i in base::seq_along(objects)) {
       # Porcessing data frames
       rows <- objects[[i]][["PublicationObjectData"]]
+      if (base::length(rows) == 0) {
+        next
+      }
 
       list.of.rows <- base::data.frame()
 
-      for(r in 1:length(rows)){
-        # Processing individual row
-        list.of.rows <- base::rbind(list.of.rows,as.data.frame(rows[r][[1]],stringsAsFactors = FALSE))
+      for(r in base::seq_along(rows)){
+        # Processing individual row; replace empty/NULL or xsi:nil elements with NA
+        row <- base::lapply(rows[[r]], function(x) {
+          if (base::is.null(x) || base::length(x) == 0 ||
+              (base::inherits(x, "XMLAttributes") &&
+               base::isTRUE(base::unname(x["nil"]) %in% c("true", "1")))) {
+            NA_character_
+          } else {
+            x
+          }
+        })
+        list.of.rows <- base::rbind(list.of.rows, base::as.data.frame(row, stringsAsFactors = FALSE))
       }
-      list.of.rows$PublicationObjectName <- objects[[i]][[1]]
+      pub.name <- objects[[i]][[1]]
+      list.of.rows$PublicationObjectName <- if (base::is.null(pub.name) || base::length(pub.name) == 0) NA_character_ else pub.name
 
-      list.of.data.frames <- base::rbind(list.of.data.frames, as.data.frame(list.of.rows))
+      list.of.data.frames <- base::rbind(list.of.data.frames, base::as.data.frame(list.of.rows))
+    }
+
+    if (base::length(list.of.data.frames) == 0) {
+      return(base::data.frame(
+        ApplicableAt = base::as.POSIXct(base::character(0), tz = "UTC"),
+        ApplicableFor = base::as.POSIXct(base::character(0), tz = "UTC"),
+        Value = base::numeric(0),
+        GeneratedTimeStamp = base::as.POSIXct(base::character(0), tz = "UTC"),
+        QualityIndicator = base::factor(),
+        Substituted = base::factor(),
+        CreatedDate = base::as.POSIXct(base::character(0), tz = "UTC"),
+        PublicationObjectName = base::factor()
+      ))
     }
 
     # Convert all columns to appropiate types before returning data frame
